@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "DockMinimizer",
+            name: "DockGenie",
             path: "Sources/DockMinimizer"
         )
     ]
