@@ -53,6 +53,17 @@ func makeStatusIcon() -> NSImage {
 
 let menu = NSMenu()
 
+// ── 保底恢复：点 Dock 固定图标 → 重新弹出设置窗口 ──
+// （菜单栏图标可能因 macOS 26 系统 bug 不显示，这是找回窗口的保底通道）
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settings.show()
+        return true
+    }
+}
+let appDelegate = AppDelegate()
+app.delegate = appDelegate
+
 // 状态行（不可点击）
 let stateItem = NSMenuItem(title: isDryRun
     ? "🟡 dry-run 模式（不实际最小化）"
@@ -76,10 +87,14 @@ interceptor.onFrontmostDockClick = { app in
     if isDryRun {
         print("🎯 [dry-run] 命中前台应用: \(name)（未最小化，未吞事件）")
     } else {
-        WindowMinimizer.minimizeAllWindows(of: app)
-        // 最小化后把前台让回 Finder，避免菜单栏残留该 app 的菜单
-        WindowMinimizer.activateFinder()
-        print("🪄 最小化: \(name)")
+        // 逐个最小化：一次只最小化当前激活窗口；app 保持前台，连续点击逐个最小化
+        let stillVisible = WindowMinimizer.minimizeOneWindow(of: app)
+        // 全部最小化完才把前台让回 Finder（避免菜单栏残留该 app 菜单）；
+        // 还有剩余窗口时保持前台，否则第二次点击就变成"非前台拉前台"了
+        if !stillVisible {
+            WindowMinimizer.activateFinder()
+        }
+        print("🪄 最小化一个窗口: \(name)")
     }
 }
 
@@ -96,9 +111,16 @@ do {
 }
 
 // ── 4. 设置窗口 ───────────────────────────────
-// 启动即显示设置窗口（状态 / 开关 / 退出），保证随时可见、可退出
+// 启动即显示设置窗口（状态 / 开关 / 退出），关闭窗口 = 隐藏到菜单栏（app 常驻）
 let settings = SettingsWindowController()
 settings.show()
 
-print("DockGenie \(isDryRun ? "(dry-run)" : "")运行中，关闭设置窗口即退出")
+// 菜单栏菜单补充「显示设置窗口」入口（在分隔线前插入）
+let showItem = NSMenuItem(title: "显示设置窗口",
+                          action: #selector(SettingsWindowController.showFromMenu),
+                          keyEquivalent: "s")
+showItem.target = settings
+menu.insertItem(showItem, at: max(0, menu.items.count - 2))
+
+print("DockGenie 运行中，关闭设置窗口即隐藏到菜单栏")
 app.run()

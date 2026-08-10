@@ -3,16 +3,52 @@ import AppKit
 
 /// 前台判断 + AX 原生最小化（genie 动画）
 enum WindowMinimizer {
-    /// 将某应用的所有可见窗口最小化，走系统原生 miniaturize 路径
-    static func minimizeAllWindows(of app: NSRunningApplication) {
+    /// 最小化某应用「当前激活」的一个窗口（优先 AXMainWindow，取不到则退回第一个可见窗口）。
+    /// 一次只最小化一个：app 保持前台，用户可连续点击 Dock 图标逐个最小化所有窗口。
+    /// - Returns: 最小化后该应用是否还有可见（非最小化）窗口
+    static func minimizeOneWindow(of app: NSRunningApplication) -> Bool {
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+
+        // 优先：当前激活窗口（main window = 用户正在看的那个）
+        // 注意：AXUIElement 是 CFTypeRef 的 typedef，必须用 CFGetTypeID 验证，
+        // 否则某些 app 无 main window 时返回的非法值会被当作窗口使用
+        if let main = axApp.attribute(kAXMainWindowAttribute),
+           CFGetTypeID(main) == AXUIElementGetTypeID() {
+            let mainElement = main as! AXUIElement
+            let isMinimized = mainElement.attribute(kAXMinimizedAttribute) as? Bool ?? false
+            if !isMinimized {
+                AXUIElementSetAttributeValue(mainElement, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+                return hasVisibleWindows(app)
+            }
+        }
+
+        // 兜底：main window 不可用或已最小化 → 第一个非最小化窗口
+        if let windows = axApp.attribute(kAXWindowsAttribute) as? [AXUIElement] {
+            for window in windows where !(window.attribute(kAXMinimizedAttribute) as? Bool ?? false) {
+                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+                return hasVisibleWindows(app)
+            }
+        }
+
+        return false
+    }
+
+    /// 恢复某应用的全部最小化窗口（取消 kAXMinimizedAttribute，与点击 Dock 恢复同路径）
+    static func restoreAllWindows(of app: NSRunningApplication) {
         let axApp = AXUIElementCreateApplication(app.processIdentifier)
         guard let windows = axApp.attribute(kAXWindowsAttribute) as? [AXUIElement] else { return }
-
         for window in windows {
-            let isMinimized = window.attribute(kAXMinimizedAttribute) as? Bool ?? false
-            guard !isMinimized else { continue }
-            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+            if window.attribute(kAXMinimizedAttribute) as? Bool ?? false {
+                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            }
         }
+    }
+
+    /// 该应用是否「有窗口且全部已最小化」（区别于 0 窗口：0 窗口不接管，放行原生）
+    static func allMinimized(_ app: NSRunningApplication) -> Bool {
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        guard let windows = axApp.attribute(kAXWindowsAttribute) as? [AXUIElement] else { return false }
+        return !windows.isEmpty && !windows.contains { !($0.attribute(kAXMinimizedAttribute) as? Bool ?? false) }
     }
 
     /// 判断某应用是否为当前最前台应用

@@ -20,7 +20,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private func buildWindow() {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 230),
-            styleMask: [.titled, .closable],
+            styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
@@ -92,8 +92,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        // 关闭设置窗口即退出
-        NSApp.terminate(nil)
-        return true
+        // 关闭窗口 = 隐藏到菜单栏（app 常驻，保证菜单栏图标持续存在）
+        // 退出走菜单栏菜单「退出 DockGenie」
+        window.orderOut(nil)
+        return false
+    }
+
+    /// 菜单栏菜单「显示设置窗口」入口
+    @objc func showFromMenu() {
+        show()
     }
 }
