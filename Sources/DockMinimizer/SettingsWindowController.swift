@@ -3,6 +3,7 @@ import ServiceManagement
 
 /// 设置窗口：启动即显示，包含运行状态、开机自启开关、退出按钮
 /// 关闭窗口即退出 app（保证随时可退出）
+@MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow!
     private let launchSwitch = NSButton(checkboxWithTitle: "登录时自动启动 DockGenie", target: nil, action: nil)
