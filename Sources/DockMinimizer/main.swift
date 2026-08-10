@@ -25,6 +25,8 @@ interceptor.onFrontmostDockClick = { app in
         print("🎯 [dry-run] 命中前台应用: \(name)（未最小化，未吞事件）")
     } else {
         WindowMinimizer.minimizeAllWindows(of: app)
+        // 最小化后把前台让回 Finder，避免菜单栏残留该 app 的菜单
+        WindowMinimizer.activateFinder()
         print("🪄 最小化: \(name)")
     }
 }

@@ -54,8 +54,10 @@ final class DockClickInterceptor: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
 
-        // 2. 只有目标是"当前前台应用"才拦截；否则放行给 Dock（原生拉前台/恢复）
-        guard WindowMinimizer.isFrontmost(app) else {
+        // 2. 只有目标是"当前前台应用 且 还有可见窗口"才拦截；
+        //    - 非前台 → 放行给 Dock（原生拉前台/恢复）
+        //    - 前台但窗口已全部最小化 → 也放行，让 Dock 恢复窗口（否则点了永远回不来）
+        guard WindowMinimizer.isFrontmost(app), WindowMinimizer.hasVisibleWindows(app) else {
             return Unmanaged.passUnretained(event)
         }
 

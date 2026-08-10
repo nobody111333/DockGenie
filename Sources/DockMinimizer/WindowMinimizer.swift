@@ -20,4 +20,17 @@ enum WindowMinimizer {
         guard let frontmost = NSWorkspace.shared.frontmostApplication else { return false }
         return app.processIdentifier == frontmost.processIdentifier
     }
+
+    /// 该应用是否还有可见（非最小化）窗口
+    static func hasVisibleWindows(_ app: NSRunningApplication) -> Bool {
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        guard let windows = axApp.attribute(kAXWindowsAttribute) as? [AXUIElement] else { return false }
+        return windows.contains { !($0.attribute(kAXMinimizedAttribute) as? Bool ?? false) }
+    }
+
+    /// 把前台让回 Finder（桌面），清掉残留的 app 菜单栏
+    static func activateFinder() {
+        let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        finder?.activate()
+    }
 }
