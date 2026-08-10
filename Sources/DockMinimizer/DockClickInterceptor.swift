@@ -46,6 +46,11 @@ final class DockClickInterceptor: @unchecked Sendable {
     }
 
     private func handle(event: CGEvent) -> Unmanaged<CGEvent>? {
+        // 功能开关关闭时完全放行
+        guard AppConfig.enabled else {
+            return Unmanaged.passUnretained(event)
+        }
+
         let point = event.location
 
         // 1. 点击是否落在 Dock 某个图标上（未运行的 app 图标也能命中，但走原生行为）

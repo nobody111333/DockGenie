@@ -50,8 +50,14 @@ EOF
 echo "==> 固定证书签名（保证辅助功能授权不失效）"
 bash scripts/setup_signing.sh
 KC=".signing/build.keychain"
-security unlock-keychain -p "x" "$KC" 2>/dev/null
-codesign --force --sign "DockMinimizer Dev" --keychain "$KC" --identifier local.alma.DockMinimizer "${APP_DIR}"
+security unlock-keychain -p "x" "$KC" 2>/dev/null || true
+# 关键：指定 designated requirement 绑定"证书"而非"内容哈希(cdhash)"
+# 这样以后每次重新打包（内容变化）授权都不会失效
+printf '%s' 'designated => identifier "local.alma.DockMinimizer" and certificate leaf[subject.CN] = "DockMinimizer Dev"' > /tmp/dockgenie_req.txt
+codesign --force --sign "DockMinimizer Dev" --keychain "$KC" --identifier local.alma.DockMinimizer \
+    -r /tmp/dockgenie_req.txt \
+    "${APP_DIR}"
+rm -f /tmp/dockgenie_req.txt
 codesign --verify --deep --strict "${APP_DIR}" && echo "签名验证 OK"
 
 echo "==> 完成: ${APP_DIR}"
