@@ -27,6 +27,21 @@ final class DockClickInterceptor: @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
 
+    // ── 激活冷却（2026-08-11 新增，修复「单击打开 Chrome/微信时界面闪一下」）──
+    // 两个机制：
+    // ① 系统「app 被激活」通知（didActivateApplicationNotification）→ 记录激活时刻。
+    //    Dock 激活任何 app 后 activationCooldown 秒内的点击一律放行——用户意图是
+    //    「打开/切换」，不是最小化（覆盖双击、连点、以及回调延迟导致的前台误判）。
+    // ② tap 回调跑在专用线程（见 start()），避免主线程忙碌时回调延迟——延迟期间
+    //    Dock 已激活目标 app，isFrontmost 读到新值 → 单击切换被误判为最小化。
+    // 注意：接管最小化分支【不】写此记录（否则连点逐个收窗口会被冷却打断）。
+    private let activationLock = NSLock()
+    private var activationTimes: [String: Date] = [:] // bundleID -> 最近被 Dock 激活时刻
+    // 冷却时长（2026-08-11 调优）：2.0s 误伤 toggle → 0.4s → 0.3s（用户要求更低）。
+    // 天平：越低越可能漏掉双击第二下（双击切换 app 闪一下）；越高越可能误伤
+    // 「切换后立即最小化」（要点两次）。0.3s 覆盖人类双击（<0.3s），不覆盖 toggle 反应（>0.3s）
+    private let activationCooldown: TimeInterval = 0.3
+
     // ── Dock 图标 frame 缓存 ──
     // 事件回调内禁止任何 AX 调用（见类注释 ①），缓存由后台 DispatchSourceTimer 刷新
     private let cacheLock = NSLock()
@@ -71,7 +86,32 @@ final class DockClickInterceptor: @unchecked Sendable {
 
         eventTap = tap
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+
+        // 监听「app 被激活」通知：Dock 激活任何 app 后，冷却期内点击放行
+        // （用户意图是打开/切换，不是最小化）
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let bid = app.bundleIdentifier else { return }
+            self?.activationLock.lock()
+            self?.activationTimes[bid] = Date()
+            self?.activationLock.unlock()
+        }
+
+        // 专用线程跑事件回调：主线程忙碌（UI 动画等）时回调可能延迟数十毫秒，
+        // 期间 Dock 已处理点击并激活 app → isFrontmost 读到新值 → 单击切换被
+        // 误判为「点击前台 app 最小化」→ 窗口刚出现就被收走（"打开 app 闪一下"）
+        let tapThread = Thread {
+            guard let source = self.runLoopSource else { return }
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            CFRunLoopRun()
+        }
+        tapThread.name = "DockGenie.TapLoop"
+        tapThread.start()
+
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
@@ -84,13 +124,25 @@ final class DockClickInterceptor: @unchecked Sendable {
         let point = event.location
 
         // 1. 点击是否落在 Dock 某个图标上（缓存命中，纯内存；未运行的 app 图标也能
-        //    命中但 app 为 nil，走原生行为）
+        //    命中但 app 为 nil，走原生行为——启动后系统会发激活通知，冷却自动生效）
         guard let item = hitTestCached(point: point),
               let app = item.app else {
             return Unmanaged.passUnretained(event)
         }
 
-        // 2. 只接管「前台 + 有可见窗口」：吞事件 → 干净最小化。
+        let bid = app.bundleIdentifier ?? ""
+
+        // 2. 激活冷却：app 刚被 Dock 激活（打开/切换意图）后短时间内不接管——
+        //    否则「单击打开 Chrome」时（回调延迟/双击）会被误判为「点击前台 app
+        //    最小化」→ 窗口刚出现就被收走（"闪一下"）
+        activationLock.lock()
+        let lastActivation = activationTimes[bid]
+        activationLock.unlock()
+        if let t = lastActivation, Date().timeIntervalSince(t) < activationCooldown {
+            return Unmanaged.passUnretained(event)
+        }
+
+        // 3. 只接管「前台 + 有可见窗口」：吞事件 → 干净最小化。
         //    其他一切（非前台/全最小化/0 窗口）放行原生——Dock 会无条件恢复最小化
         //    窗口（见类注释 ②），非前台场景交给原生正好是用户要的行为。
         guard WindowMinimizer.isFrontmost(app),
@@ -98,7 +150,7 @@ final class DockClickInterceptor: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
 
-        // 3. 吞掉事件，异步执行最小化（不阻塞事件回调）
+        // 4. 吞掉事件，异步执行最小化（不阻塞事件回调）
         let name = app.localizedName ?? "未知"
         logger.info("接管点击: \(name, privacy: .public)（吞事件 → 最小化）")
         DispatchQueue.main.async { [weak self] in
