@@ -60,4 +60,8 @@ codesign --force --sign "DockMinimizer Dev" --keychain "$KC" --identifier local.
 rm -f /tmp/dockgenie_req.txt
 codesign --verify --deep --strict "${APP_DIR}" && echo "签名验证 OK"
 
+# 防止构建产物被 LaunchServices 自动注册（否则启动台会出现两个 DockGenie）
+# dist/ 已有 .metadata_never_index 防 Spotlight 索引；此处再兜底主动注销
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "${APP_DIR}" 2>/dev/null || true
+
 echo "==> 完成: ${APP_DIR}"
