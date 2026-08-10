@@ -51,7 +51,7 @@ echo "==> 固定证书签名（保证辅助功能授权不失效）"
 bash scripts/setup_signing.sh
 KC=".signing/build.keychain"
 security unlock-keychain -p "x" "$KC" 2>/dev/null
-codesign --force --sign "DockMinimizer Dev" --keychain "$KC" "${APP_DIR}"
+codesign --force --sign "DockMinimizer Dev" --keychain "$KC" --identifier local.alma.DockMinimizer "${APP_DIR}"
 codesign --verify --deep --strict "${APP_DIR}" && echo "签名验证 OK"
 
 echo "==> 完成: ${APP_DIR}"

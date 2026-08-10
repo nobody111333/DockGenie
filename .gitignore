@@ -1,4 +1,5 @@
 .build/
-.build/
 .signing/
 dist/
+.DS_Store
+*.keychain
