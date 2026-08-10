@@ -2,10 +2,12 @@
 
 Click a running app's Dock icon to minimize it with macOS's native genie animation.
 
-DockGenie is a tiny menu bar utility that gives the Dock a "click to minimize" superpower:
-- **Click a frontmost app's Dock icon** → its windows shrink into the Dock with the native genie animation.
-- **Click any other app's icon** → behaves exactly like macOS native (brings the app forward / restores windows).
+DockGenie is a tiny menu bar utility that gives the Dock a "click to minimize" superpower — **the same logic as Windows' taskbar**:
+- **Click the icon of the active (frontmost) app** → its windows shrink into the Dock with the native genie animation, just like clicking an active window's taskbar button on Windows.
+- **Click any other app's icon** → behaves exactly like macOS native (brings the app forward / restores windows), same as Windows.
 - Works consistently across multiple displays.
+
+If you've ever used Windows, this feels right at home: click the taskbar icon of the active window to tuck it away. DockGenie brings that exact muscle memory to the macOS Dock.
 
 No more awkward Cmd+M. Just click.
 
