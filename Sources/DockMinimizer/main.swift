@@ -1,9 +1,20 @@
 import AppKit
 import Foundation
+import os
+
+// ── 统一日志（os.Logger，系统管理存储与轮转；Console.app / log stream 可见）──
+// 用法：log stream --predicate 'subsystem == "local.alma.DockMinimizer"'
+// 频率：仅启动 + 每次点击一条 info，量级极小，无需担心磁盘
+let logger = Logger(subsystem: "local.alma.DockMinimizer", category: "main")
 
 // ── 0. 运行模式 ────────────────────────────────
 // --dry-run：只打印命中日志，不吞事件、不最小化（安全试跑）
 let isDryRun = CommandLine.arguments.contains("--dry-run")
+
+logger.info("🟢 DockGenie 启动（dry-run=\(isDryRun)）")
+if !isDryRun {
+    logger.notice("开始事件拦截（辅助功能权限已就绪）")
+}
 
 // ── 1. 辅助功能权限 ────────────────────────────
 guard Permissions.isAccessibilityTrusted else {
@@ -86,6 +97,7 @@ interceptor.onFrontmostDockClick = { app in
     let name = app.localizedName ?? "未知应用"
     if isDryRun {
         print("🎯 [dry-run] 命中前台应用: \(name)（未最小化，未吞事件）")
+        logger.info("🎯 [dry-run] 命中前台应用: \(name)")
     } else {
         // 逐个最小化：一次只最小化当前激活窗口；app 保持前台，连续点击逐个最小化
         let stillVisible = WindowMinimizer.minimizeOneWindow(of: app)
@@ -95,12 +107,14 @@ interceptor.onFrontmostDockClick = { app in
             WindowMinimizer.activateFinder()
         }
         print("🪄 最小化一个窗口: \(name)")
+        logger.info("🪄 最小化一个窗口: \(name)（剩余可见=\(stillVisible)）")
     }
 }
 
 do {
     try interceptor.start()
 } catch {
+    logger.error("⚠️ 启动事件拦截失败: \(error.localizedDescription)")
     let alert = NSAlert()
     alert.messageText = "启动失败"
     alert.informativeText = error.localizedDescription

@@ -1,6 +1,7 @@
 import CoreGraphics
 import ApplicationServices
 import AppKit
+import os
 
 /// CGEventTap 事件拦截器（2026-08-11 定稿 v3：放行事件保动效 + 延迟最小化防闪烁）：
 /// - 点击 Dock 中「当前前台应用」的图标 → 事件放行（Dock 正常播放按压动效），
@@ -22,6 +23,8 @@ import AppKit
 final class DockClickInterceptor: @unchecked Sendable {
     /// 延迟后需要最小化时回调（参数为点击时处于前台的应用，逐个最小化一个窗口）
     var onFrontmostDockClick: ((NSRunningApplication) -> Void)?
+
+    private let logger = Logger(subsystem: "local.alma.DockMinimizer", category: "interceptor")
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -109,6 +112,9 @@ final class DockClickInterceptor: @unchecked Sendable {
         }
         pendingApp = app
         pendingWasFrontmost = WindowMinimizer.isFrontmost(app)
+        let name = app.localizedName ?? "未知"
+        let wasFrontmost = pendingWasFrontmost
+        logger.info("点击 Dock 图标: \(name, privacy: .public) 前台=\(wasFrontmost)")
     }
 
     /// mouseUp：事件已放行、Dock 动效已播完；延迟到 Dock 激活完成后再最小化（防闪烁）
@@ -125,7 +131,11 @@ final class DockClickInterceptor: @unchecked Sendable {
                   WindowMinimizer.isFrontmost(app),
                   // 窗口仍可见才最小化（已被用户手动收走则不重复动作）
                   WindowMinimizer.hasVisibleWindows(app)
-            else { return }
+            else {
+                self?.logger.info("跳过最小化: \(app.localizedName ?? "未知", privacy: .public)（延迟期间状态变化）")
+                return
+            }
+            self.logger.info("执行最小化: \(app.localizedName ?? "未知", privacy: .public)")
             self.onFrontmostDockClick?(app)
         }
     }
