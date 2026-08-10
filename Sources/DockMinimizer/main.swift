@@ -11,7 +11,7 @@ guard Permissions.isAccessibilityTrusted else {
     // 菜单栏常驻程序无窗口，用弹窗告知用户
     let alert = NSAlert()
     alert.messageText = "需要「辅助功能」权限"
-    alert.informativeText = "请在 系统设置 → 隐私与安全性 → 辅助功能 中勾选 DockMinimizer，然后重新打开。"
+    alert.informativeText = "请在 系统设置 → 隐私与安全性 → 辅助功能 中勾选 DockGenie，然后重新打开。"
     alert.alertStyle = .warning
     alert.addButton(withTitle: "好")
     alert.runModal()
@@ -25,10 +25,10 @@ app.setActivationPolicy(.accessory) // 无 Dock 图标、无窗口
 let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 if let button = statusItem.button {
     let icon = NSImage(systemSymbolName: "rectangle.compress.vertical",
-                       accessibilityDescription: "DockMinimizer")
+                       accessibilityDescription: "DockGenie")
     icon?.isTemplate = true // 菜单栏模板图标，自动适配深/浅色
     button.image = icon
-    button.toolTip = "DockMinimizer：点击 Dock 中前台应用图标即可最小化"
+    button.toolTip = "DockGenie：点击 Dock 中前台应用图标即可最小化"
 }
 
 let menu = NSMenu()
@@ -44,7 +44,7 @@ menu.addItem(stateItem)
 menu.addItem(.separator())
 
 // 退出
-menu.addItem(NSMenuItem(title: "退出 DockMinimizer",
+menu.addItem(NSMenuItem(title: "退出 DockGenie",
                         action: #selector(NSApplication.terminate(_:)),
                         keyEquivalent: "q"))
 statusItem.menu = menu
@@ -75,5 +75,5 @@ do {
     exit(1)
 }
 
-print("DockMinimizer \(isDryRun ? "(dry-run)" : "")运行中，退出请点菜单栏图标 → 退出")
+print("DockGenie \(isDryRun ? "(dry-run)" : "")运行中，退出请点菜单栏图标 → 退出")
 app.run()

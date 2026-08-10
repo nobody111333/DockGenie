@@ -33,7 +33,7 @@ cat > "${CONTENTS}/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key><string>${APP_NAME}</string>
-    <key>CFBundleDisplayName</key><string>DockMinimizer</string>
+    <key>CFBundleDisplayName</key><string>DockGenie</string>
     <key>CFBundleExecutable</key><string>${APP_NAME}</string>
     <key>CFBundleIdentifier</key><string>local.alma.DockMinimizer</string>
     <key>CFBundleVersion</key><string>0.1.0</string>
