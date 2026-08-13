@@ -4,3 +4,5 @@ dist/
 .DS_Store
 *.keychain
 HANDOVER.md
+# 内部调试探针脚本（本地保留，不随仓库发布）
+scripts/probe*.swift
